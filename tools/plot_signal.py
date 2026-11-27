@@ -23,7 +23,7 @@ def load(path, metric):
                 continue
             t.append(datetime.fromisoformat(row["ts_utc"]))
             raw.append(float(row["raw"]))
-            sma.append(float(row["sma"]))
+            sma.append(float(row["smoothed"]))
     t0 = t[0]
     return [(x - t0).total_seconds() for x in t], raw, sma
 
