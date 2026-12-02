@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>История измерений</h1>
+<div class="card">
+  <form class="inline" method="get">
+    <div><label for="min">Период, минут (1–1440)</label>
+      <input type="number" id="min" name="min" min="1" max="1440" value="{{ minutes }}"></div>
+    <button class="btn" type="submit">Показать</button>
+    {% if not error %}<a class="btn light" href="{{ url_for('history_csv', min=minutes) }}">Выгрузить CSV</a>{% endif %}
+  </form>
+  {% if error %}<div class="error" style="margin-top:10px">{{ error }}</div>{% endif %}
+</div>
+{% if series is not none %}
+  {% if damaged %}<div class="alert">Обнаружены записи с неверным кодом HMAC: {{ damaged }}. Они изменены в обход программы и не показаны.</div>{% endif %}
+  {% if not series.cpu and not series.ram %}
+    <div class="card muted">Нет данных за выбранный период</div>
+  {% else %}
+  <div class="card">
+    <table>
+      <tr><th>Метрика</th><th>Записей</th><th>Минимум</th><th>Среднее</th><th>Максимум</th><th>Порог</th></tr>
+      {% for code in ["cpu", "ram"] %}{% set s = summary[code] %}
+      <tr><td><span class="dot" style="background:var(--{{ code }})"></span>{{ s.name }}</td><td>{{ s.count }}</td>
+        {% if s.count %}<td>{{ "%.1f"|format(s.min) }} %</td><td>{{ "%.1f"|format(s.avg) }} %</td><td>{{ "%.1f"|format(s.max) }} %</td>
+        {% else %}<td>—</td><td>—</td><td>—</td>{% endif %}<td>{{ "%g"|format(s.threshold) }} %</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  <div class="card"><h2>Загрузка процессора</h2><div class="chart-box tall"><canvas id="cpu-chart"></canvas></div></div>
+  <div class="card"><h2>Занятость памяти</h2><div class="chart-box tall"><canvas id="ram-chart"></canvas></div></div>
+  <script>
+  const series = {{ series|tojson }}, thr = { cpu: {{ summary.cpu.threshold }}, ram: {{ summary.ram.threshold }} };
+  for (const code of ["cpu", "ram"]) {
+    const ch = makeChart(document.getElementById(code + "-chart"), COLORS[code],
+                         { noRaw: true, withDate: {{ 'true' if minutes > 720 else 'false' }}, seconds: {{ 'true' if minutes <= 15 else 'false' }} });
+    ch.data.datasets[0].label = "";
+    ch.options.plugins.legend.labels.filter = item => item.text !== "";
+    ch.data.datasets[1].label = "Значение (среднее за 5 с)";
+    ch.data.datasets[1].data = series[code].map(([x, y]) => ({ x, y }));
+    setThreshold(ch, thr[code]);
+    const xs = ch.data.datasets[1].data;
+    if (xs.length) { ch.options.scales.x.min = xs[0].x; ch.options.scales.x.max = xs[xs.length - 1].x; }
+    ch.update();
+  }
+  </script>
+  {% endif %}
+{% endif %}
+{% endblock %}

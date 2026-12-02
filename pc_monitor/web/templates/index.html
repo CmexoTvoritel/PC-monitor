@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Текущая нагрузка</h1>
+<div id="alerts"></div>
+<div class="grid2">
+  {% for code in ["cpu", "ram"] %}
+  <div class="card">
+    <div class="tile">
+      <div class="name"><span class="dot" style="background:var(--{{ code }})"></span>{{ metrics[code].name }}</div>
+      <div class="value" id="{{ code }}-value">—<small> %</small></div>
+    </div>
+    <div class="sub" id="{{ code }}-sub">ожидание данных…</div>
+    <div class="chart-box"><canvas id="{{ code }}-chart"></canvas></div>
+  </div>
+  {% endfor %}
+</div>
+<p class="sub">Последние 5 минут: серый — отсчёты раз в секунду, цветной — скользящее среднее по 5 отсчётам,
+  красный пунктир — порог. Данные обновляются каждые 2 с.</p>
+<script>
+const charts = { cpu: makeChart(document.getElementById("cpu-chart"), COLORS.cpu, { seconds: true }),
+                 ram: makeChart(document.getElementById("ram-chart"), COLORS.ram, { seconds: true }) };
+async function refresh() {
+  let data;
+  try { data = await (await fetch("{{ url_for('api_current') }}")).json(); }
+  catch (e) { return; }
+  const alerts = document.getElementById("alerts");
+  alerts.innerHTML = data.alerts.map(a =>
+    `<div class="alert">Превышение порога: ${a.name} — сейчас выше ${a.threshold} %, максимум ${a.max_value.toFixed(1)} % (с ${localTime(a.started_at_utc)})</div>`).join("");
+  for (const code of ["cpu", "ram"]) {
+    const pts = data.points, ch = charts[code];
+    ch.data.datasets[0].data = pts.filter(p => p[code].raw !== null).map(p => ({ x: Date.parse(p.t), y: p[code].raw }));
+    ch.data.datasets[1].data = pts.filter(p => p[code].smoothed !== null).map(p => ({ x: Date.parse(p.t), y: p[code].smoothed }));
+    setThreshold(ch, data.thresholds[code]);
+    const xs = ch.data.datasets[1].data;
+    if (xs.length) { ch.options.scales.x.min = xs[0].x; ch.options.scales.x.max = xs[xs.length - 1].x; }
+    ch.update("none");
+    const last = pts.length ? pts[pts.length - 1] : null;
+    if (last && last[code].smoothed !== null) {
+      document.getElementById(code + "-value").innerHTML = last[code].smoothed.toFixed(1) + "<small> %</small>";
+      const raw = last[code].raw === null ? "отброшен" : last[code].raw.toFixed(1) + " %";
+      document.getElementById(code + "-sub").textContent =
+        `последний отсчёт ${raw} · порог ${data.thresholds[code]} % · ${localTime(last.t)}`;
+    }
+  }
+}
+refresh();
+setInterval(refresh, 2000);
+</script>
+{% endblock %}

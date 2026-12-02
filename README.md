@@ -2,29 +2,27 @@
 
 Учебная информационная система наблюдения за нагрузкой компьютера.
 Раз в секунду считывает загрузку процессора (CPU) и занятость оперативной памяти (RAM),
-проверяет и сглаживает отсчёты, раз в 5 секунд формирует значение для сохранения.
+проверяет и сглаживает отсчёты, раз в 5 секунд сохраняет среднее значение в базу данных SQLite
+с кодом целостности HMAC и показывает текущие значения, историю, графики и предупреждения
+о превышении порогов в веб-интерфейсе.
 
-Состояние: **ЛР № 3** — добавлены модель аппаратного модуля сбора (АЦП 12 бит, кадры с CRC-16,
-канал связи с помехами и приёмник), математическая модель датчика, цифровые фильтры
-(КИХ, SMA, WMA, медиана, EMA), агрегация мин./макс./среднее, потокобезопасный буфер
-и сбор данных в отдельном потоке. База данных, защита и веб-интерфейс появятся в ЛР № 4.
+Состояние: **ЛР № 4** — база данных, защита информации и веб-интерфейс. Система готова.
 
 ## Состав
 
 | Модуль | Назначение |
 | --- | --- |
 | `pc_monitor/source.py` | Источник: счётчики ОС через библиотеку psutil |
-| `pc_monitor/model.py` | Математическая модель датчика (сигнал с шумом и выбросами) |
-| `pc_monitor/device.py` | Модель аппаратного модуля: АЦП, формирование кадров, CRC-16 |
-| `pc_monitor/link.py` | Канал связи с помехами и приёмник кадров |
-| `pc_monitor/sampler.py` | Синхронизация выборки: такт 1 с без дрейфа, учёт джиттера |
-| `pc_monitor/acquisition.py` | Поток сбора данных |
-| `pc_monitor/validation.py` | Проверка отсчёта: конечное число 0–100 % |
-| `pc_monitor/ring_buffer.py` | Потокобезопасный кольцевой буфер на 600 отсчётов |
-| `pc_monitor/filters.py` | Цифровые фильтры: КИХ, SMA, WMA, медиана, EMA |
-| `pc_monitor/processing.py` | Обработчик: проверка → буфер → фильтр → агрегация |
-| `pc_monitor/output.py` | Временная запись результатов в CSV |
-| `pc_monitor/config.py` | Параметры системы |
+| `pc_monitor/model.py` | Математическая модель датчика |
+| `pc_monitor/device.py`, `link.py` | Модель аппаратного модуля: АЦП, кадры, CRC-16, канал, приёмник |
+| `pc_monitor/sampler.py`, `acquisition.py` | Синхронизация выборки и поток сбора данных |
+| `pc_monitor/ring_buffer.py`, `filters.py`, `processing.py` | Буфер, фильтры, обработка |
+| `pc_monitor/schema.sql` | Схема базы данных |
+| `pc_monitor/storage.py` | Прослойка над SQLite: сохранение и чтение данных |
+| `pc_monitor/security.py` | Защита: PBKDF2 для паролей, HMAC для записей, ключи |
+| `pc_monitor/recorder.py`, `alerts.py` | Приём обработанных данных, запись, контроль порогов |
+| `pc_monitor/web/` | Веб-интерфейс (Flask, Chart.js) |
+| `pc_monitor/manage.py` | Служебные команды: инициализация, пользователи, проверка |
 
 ## Запуск
 
@@ -33,15 +31,16 @@ python3 -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 
-python -m pc_monitor --duration 120                     # счётчики ОС, как в ЛР № 2
-python -m pc_monitor --device --duration 60             # через модель аппаратного модуля
-python -m pc_monitor --device --loss 0.05 --corrupt 0.05 --duration 60   # с помехами в канале
-python -m pc_monitor --source model --device --duration 60              # математическая модель
-python -m pc_monitor --filter median                    # другой фильтр: sma | wma | median | ema
+python -m pc_monitor.manage init       # ключи, база данных, первый пользователь
+python -m pc_monitor.web               # сбор данных + веб-интерфейс http://127.0.0.1:5000
+python -m pc_monitor.web --source model --device --loss 0.05 --corrupt 0.05   # с моделями из ЛР № 3
 
-python tools/load_test.py              # (в другом окне) тестовая нагрузка на CPU по расписанию
-python tools/plot_signal.py            # график data/samples.csv → docs/signal.png
-python tools/compare_filters.py        # сравнение фильтров на модели → docs/filters.png
-python tools/plot_quantization.py      # дискретизация и квантование → docs/quantization.png
+python -m pc_monitor.manage verify     # проверка кодов HMAC всех записей
+python tools/tamper_demo.py 5          # демонстрация: подмена записи в обход программы
 python -m pytest                       # автоматические тесты
+
+python -m pc_monitor --duration 60     # консольный режим ЛР № 2–3 (без базы данных)
 ```
+
+Файлы `pc_monitor.db` (база данных) и `config.local.json` (ключ HMAC и секрет сессии)
+создаются при первом запуске и в репозиторий не попадают.

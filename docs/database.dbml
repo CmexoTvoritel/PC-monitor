@@ -1,0 +1,35 @@
+// Структура базы данных «ПК-Монитор» для dbdiagram.io
+Table User {
+  user_id integer [pk, increment]
+  login text [not null, unique]
+  password_hash text [not null, note: 'pbkdf2_sha256$повторы$соль$хэш']
+  created_at_utc text [not null]
+}
+
+Table Metric {
+  metric_id integer [pk]
+  code text [not null, unique, note: 'cpu | ram']
+  name text [not null]
+  unit text [not null, default: '%']
+  threshold real [not null, note: '1…100']
+  updated_by integer [ref: > User.user_id]
+}
+
+Table Measurement {
+  measurement_id integer [pk, increment]
+  metric_id integer [not null, ref: > Metric.metric_id]
+  measured_at_utc text [not null]
+  value real [not null, note: '0…100']
+  mac blob [not null, note: 'HMAC-SHA256']
+  indexes {
+    (metric_id, measured_at_utc) [unique]
+  }
+}
+
+Table Event {
+  event_id integer [pk, increment]
+  metric_id integer [not null, ref: > Metric.metric_id]
+  started_at_utc text [not null]
+  ended_at_utc text [note: 'null — превышение продолжается']
+  max_value real [not null]
+}

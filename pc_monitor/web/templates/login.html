@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход — ПК-Монитор</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="login-wrap">
+  <form class="card login-card" method="post">
+    <h1>ПК-Монитор</h1>
+    <p class="muted" style="margin-top:-8px">Вход в систему</p>
+    {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="login">Логин</label>
+    <input type="text" id="login" name="login" autocomplete="username" required autofocus>
+    <label for="password">Пароль</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Войти</button>
+  </form>
+</div>
+</body>
+</html>

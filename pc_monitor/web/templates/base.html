@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ПК-Монитор{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo">ПК-<span>Монитор</span></div>
+    <nav>
+      <a href="{{ url_for('index') }}" class="{{ 'active' if page == 'index' }}">Текущая нагрузка</a>
+      <a href="{{ url_for('history') }}" class="{{ 'active' if page == 'history' }}">История</a>
+      <a href="{{ url_for('events') }}" class="{{ 'active' if page == 'events' }}">Журнал</a>
+      <a href="{{ url_for('settings') }}" class="{{ 'active' if page == 'settings' }}">Пороги</a>
+    </nav>
+    <form class="user" method="post" action="{{ url_for('logout') }}">
+      {{ current_user }}
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button type="submit">Выйти</button>
+    </form>
+  </div>
+</header>
+<main>
+  {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

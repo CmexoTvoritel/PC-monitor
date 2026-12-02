@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Пороги предупреждений</h1>
+<div class="card">
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="grid2">
+      {% for code in ["cpu", "ram"] %}{% set m = metrics[code] %}
+      <div>
+        <label for="{{ code }}"><span class="dot" style="background:var(--{{ code }})"></span>{{ m.name }}, % (1–100)</label>
+        <input type="number" step="0.1" id="{{ code }}" name="{{ code }}" value="{{ form.get(code, '%g'|format(m.threshold)) }}">
+        {% if errors[code] %}<div class="error">{{ errors[code] }}</div>{% endif %}
+        <div class="sub" style="margin-top:4px">Последним изменял: {{ m.updated_by or "— (значение по умолчанию)" }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div style="margin-top:16px"><button class="btn" type="submit">Сохранить</button></div>
+  </form>
+</div>
+<p class="sub">Предупреждение выдаётся, когда среднее значение за 5 с превышает порог.</p>
+{% endblock %}
